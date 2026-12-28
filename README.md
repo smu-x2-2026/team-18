@@ -6,6 +6,19 @@
 ## 한 줄 소개
 여러 장소를 거쳐 약속 시간에 맞춰야 하는 사람들의 '지금 얼마나 더 머물러도 될까?'라는 고민을 실시간 여유 시간 계산과 일정 조정 제안으로 푼다.
 
+## 슬슬 자료 보기
+
+[중간결과보고서 PDF](docs/6-present/슬슬_중간결과보고서_리디자인.pdf) · [9개 화면 PDF](docs/4-ui/mockups/슬슬_9개화면.pdf) · [시연 순서](prototype/DEMO.md)
+
+| 단계 | 자료 |
+|---|---|
+| 기획 | [문제 정의](docs/1-plan/problem.md) · [시장조사](docs/1-plan/market-research.md) |
+| 요구사항 | [전체 PRD](docs/2-prd/PRD.md) · [핵심 UX](docs/2-prd/슬슬_핵심UX_1장_PRD.md) · [제품 컨텍스트](docs/2-prd/context.md) |
+| UX·UI | [사용자 흐름](docs/3-ux/user-flow.md) · [화면 목록](docs/3-ux/screens.md) · [시안](docs/4-ui/mockups/) · [레퍼런스 초안](docs/4-ui/references.md) |
+| 개발 | [개발 기준과 순서](docs/5-spec/seulseul.md) · [검증 기록](logs/run-log.md) |
+
+[시제품 폴더](prototype/)에서 HTML을 내려받아 브라우저로 연다. 슬슬_9개화면.html은 화면 시안과 이동수단 비교용이고, seulseul.html은 시간 경과와 승인·취소를 체험하는 버전이다. 경로와 요금은 예시다. Next.js 웹앱과 실제 교통 조회는 구현 전이다.
+
 ## 조원과 역할
 | GitHub 아이디 | 역할 | 맡은 기능 |
 |---|---|---|

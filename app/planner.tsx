@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import Link from "next/link";
 import {preview,time,type Trip} from "../lib/schedule";
 import type {Itinerary} from "../lib/provider";
 import {Logo,Line,Hint,Action,Track,Toggle,screens} from "./ui";
@@ -15,15 +16,15 @@ function option({taxi,n,trip}:Choice){
 const coffee=["식당 옆 카페","약속 근처 카페"];
 const number=(i:number)=>String(i+1).padStart(2,"0");
 
-export default function Planner({itinerary}:{itinerary:Itinerary}){
+export default function Planner({itinerary,initialExtra}:{itinerary:Itinerary;initialExtra?:number}){
  const original=itinerary.trip;
- const [page,setPage]=useState(0);
+ const [page,setPage]=useState(initialExtra === undefined ? 0 : 2);
 
  const [editing,setEditing]=useState(false);
  const [plan,setPlan]=useState(original);
  const [inside,setInside]=useState(false);
  const trip:Trip=inside?{...plan,cafePlace:"터미널 안 카페",legs:[plan.legs[0],22,3]}:plan;
- const [n,setN]=useState(12);
+ const [n,setN]=useState(initialExtra ?? 12);
  const [invalid,setInvalid]=useState(false);
  const [taxi,setTaxi]=useState(false);
  const [history,setHistory]=useState<Choice[]>([]);
@@ -154,7 +155,7 @@ export default function Planner({itinerary}:{itinerary:Itinerary}){
    </nav>
    <div className="progress" aria-hidden="true"><i style={{width:(page+1)*100/9+"%"}}/></div>
    <section key={page} aria-label={screens[page]} className={"phone screen"+page}>
-    <div className="phonehead"><Logo/>{page===0?<button className="edit" onClick={()=>setEditing(true)}>일정 편집</button>:<small>{headers[page]}</small>}</div>
+    <div className="phonehead"><Link href="/" aria-label="슬슬 홈으로"><Logo/></Link>{page===0?<button className="edit" onClick={()=>setEditing(true)}>일정 편집</button>:<small>{headers[page]}</small>}</div>
     {pages[page]}
    </section>
    <footer>

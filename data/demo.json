@@ -1,0 +1,5 @@
+{
+  "origin":"강남역 헬스장", "mealPlace":"강남역 식당", "cafePlace":"고속터미널 카페",
+  "destination":"서울고속버스터미널", "now":795, "departure":930,
+  "prep":10, "meal":45, "cafe":30, "minimum":15, "legs":[15,20,10]
+}

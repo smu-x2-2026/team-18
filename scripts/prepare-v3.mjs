@@ -32,6 +32,7 @@ for(const file of [
 writeFileSync(join(output,"app/page.tsx"),'export { default, metadata } from "./'+version+'/page";\n');
 writeFileSync(join(output,".env.example"),"KAKAO_REST_API_KEY=\n");
 if(live)writeFileSync(join(output,"vercel.json"),JSON.stringify({
+  framework:"nextjs",
   redirects:["/v2","/v3"].map(source=>({source,destination:"/",permanent:false})),
 },null,2)+"\n");
 copyFileSync(join(root,"docs/5-spec/"+version+"-release.md"),join(output,"README.md"));

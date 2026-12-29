@@ -10,6 +10,10 @@
 
 ## 슬슬 V2 실행과 시연
 
+[서비스 기획서 HTML](docs/6-present/v2/seulseul-plan.html) · [발표 PDF](docs/6-present/v2/18조_슬슬_최종점검.pdf) · [55초 시연 영상](docs/6-present/v2/seulseul-demo.mp4) · [사용·점검 매뉴얼 PDF](docs/6-present/v2/seulseul-manual.pdf)
+
+설치 없이 실행하려면 [슬슬 V2 단일 파일](docs/6-present/v2/seulseul-v2.html)을 다운로드해 브라우저로 엽니다. HTML 자료는 GitHub에서 소스가 표시되므로 파일을 내려받아 열어 주세요.
+
 의존성을 설치한 뒤 `npm run dev -- -p 3019`를 실행하고 [V2 홈](http://127.0.0.1:3019/v2)을 엽니다. 이 주소는 개발 서버를 실행 중인 기기에서만 열립니다.
 
 1. 오른쪽 위 **사용법 → 예시 일정 체험하기**를 선택합니다. 13시 30분, 영화 약속 전 식당에서 20분 더 머물 수 있습니다.

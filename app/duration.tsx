@@ -42,21 +42,21 @@ function Roll({value, max, label, change}:{value:number; max:number; label:strin
   </div>
 }
 
-export default function Duration({minutes,change,invalid,setInvalid}:{minutes:number;change:Change;invalid:boolean;setInvalid:(v:boolean)=>void}){
+export default function Duration({minutes,change,invalid,setInvalid,title="지금부터 더 머무는 시간",label="추가 운동 시간(분)",hours=2}:{minutes:number;change:Change;invalid:boolean;setInvalid:(v:boolean)=>void;title?:string;label?:string;hours?:number}){
   const [manual,setManual]=useState(false);
   const [text,setText]=useState(String(minutes));
   return <>
-    <div className="picktitle">지금부터 더 머무는 시간
+    <div className="picktitle">{title}
       <button className="plain" onClick={()=>{setText(String(minutes));setInvalid(false);setManual(!manual)}}>{manual?"휠로 선택":"숫자 입력"}</button>
     </div>
-    {manual?<div className="manual"><input aria-label="추가 운동 시간(분)" aria-invalid={invalid} type="text" inputMode="numeric" value={text}
+    {manual?<div className="manual"><input aria-label={label} aria-invalid={invalid} type="text" inputMode="numeric" value={text}
       onFocus={e=>e.target.select()} onChange={e=>{
         const v=e.target.value;
-        const ok=/^\d{1,3}$/.test(v)&&Number(v)<=179;
+        const ok=/^\d{1,3}$/.test(v)&&Number(v)<(hours+1)*60;
         setText(v);setInvalid(!ok);if(ok)change(Number(v));
       }}/> 분</div>:
       <div className="wheel">
-        <Roll label="시간" value={Math.floor(minutes/60)} max={2} change={n=>change(n*60+minutes%60)}/><b>시간</b>
+        <Roll label="시간" value={Math.floor(minutes/60)} max={hours} change={n=>change(n*60+minutes%60)}/><b>시간</b>
         <Roll label="분" value={minutes%60} max={59} change={n=>change(Math.floor(minutes/60)*60+n)}/><b>분</b>
       </div>}
   </>

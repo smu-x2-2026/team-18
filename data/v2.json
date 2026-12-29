@@ -1,0 +1,40 @@
+{
+  "source": "슬슬 웹앱 V2 수정 목록 07·11·12·13·14, 2026-12-29. 교통 시간·요금·장소는 시연용 예시",
+  "stays": { "카페": 30, "식당": 45, "헬스장": 60, "영화관": 120, "쇼핑": 60, "기타": 30 },
+  "preferences": { "name": "슬슬", "buffer": 10, "prepare": 10, "soon": 5, "showPrepare": true, "showSoon": false, "personalize": true },
+  "travel": { "minutes": 20, "fare": 1550, "taxiBase": 4800, "taxiPerMinute": 420, "taxiRatio": 0.65 },
+  "examples": [
+    {"kind":"카페","name":"카페 여백","before":10,"after":20},
+    {"kind":"카페","name":"모퉁이 커피","before":15,"after":5},
+    {"kind":"카페","name":"오후 로스터리","before":5,"after":35},
+    {"kind":"식당","name":"한낮 식탁","before":15,"after":10},
+    {"kind":"식당","name":"소담 국수","before":5,"after":15},
+    {"kind":"식당","name":"느린 주방","before":10,"after":25}
+  ],
+  "historyExamples": [
+    { "daysAgo":1, "visits":[
+      {"name":"상명대","out":"17:30"},
+      {"name":"연신내 헬스장","in":"18:08","out":"19:18"},
+      {"name":"카페 여백","in":"19:28","out":"20:10"},
+      {"name":"집","in":"20:35"}
+    ]},
+    { "daysAgo":2, "visits":[
+      {"name":"연신내 식당","out":"13:15"},
+      {"name":"모퉁이 커피","missed":true},
+      {"name":"연신내 영화관","in":"13:50","out":"16:10"},
+      {"name":"연신내역","in":"16:18"}
+    ]},
+    { "daysAgo":4, "visits":[
+      {"name":"합정역","out":"20:40"},
+      {"name":"한낮 식탁","in":"20:55","out":"22:40"},
+      {"name":"집","in":"00:05","nextDay":true}
+    ]},
+    { "daysAgo":7, "visits":[
+      {"name":"상명대","out":"17:10"},
+      {"name":"연신내 헬스장","in":"17:52","out":"18:45"},
+      {"name":"집","in":"19:10"}
+    ]}
+  ],
+  "personalization": { "minVisits":5, "recent":10, "difference":10 },
+  "demo": { "start":"13:30", "steps":["13:30","13:40","13:50","13:55","14:05"], "target":"15:00" }
+}

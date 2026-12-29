@@ -64,10 +64,10 @@ export default function History({data,now,save,useStars,demo,toggleDemo,liveOnly
       <button className="textBtn" onClick={()=>showStars(true)}><Star size={16}/>즐겨찾기</button>
     </div></div>
     {demo&&<p className="muted">예시 기록이에요. 수정하거나 삭제해도 내 기록은 그대로예요.</p>}
-    <div className="month between"><b>{d.getUTCFullYear()}년 {d.getUTCMonth()+1}월</b>
-      <div className="inline"><button aria-label="이전 달" className="bare" onClick={()=>select(move(-1))}><ChevronLeft/></button>
-        <button className="textBtn" onClick={()=>select(midnight(now))}>오늘</button>
-        <button aria-label="다음 달" className="bare" onClick={()=>select(move(1))}><ChevronRight/></button></div>
+    <div className="month">
+      <button aria-label="이전 달" className="bare" onClick={()=>select(move(-1))}><ChevronLeft/></button>
+      <b aria-live="polite" aria-atomic="true">{d.getUTCFullYear()}년 {d.getUTCMonth()+1}월</b>
+      <button aria-label="다음 달" className="bare" onClick={()=>select(move(1))}><ChevronRight/></button>
     </div>
     <div className="dates">
       {Array.from("일월화수목금토").map(v=><small key={v}>{v}</small>)}

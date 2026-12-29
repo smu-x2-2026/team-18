@@ -1,16 +1,20 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, BusFront, CarFront, Check, Footprints, X } from "lucide-react";
 import type { Place, Store } from "../../lib/v2";
+
+export const routeIcons={walk:Footprints,transit:BusFront,taxi:CarFront};
+export const routeNames={walk:"도보",transit:"대중교통",taxi:"택시"};
 
 export type Workspace = {
   data:Store;
   now:number;
   save:(changes:Partial<Store>)=>void;
   demo:boolean;
+  liveOnly:boolean;
 };
 export type StarProps = {stars:Place[]; star:(place:Place)=>void};
 
-export function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}){
+export function Sheet({title,close,children,footer}:{title:string;close:()=>void;children:ReactNode;footer?:ReactNode}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const d=ref.current!;
@@ -20,10 +24,9 @@ export function Sheet({title,close,children}:{title:string;close:()=>void;childr
   return <dialog className="sheet" aria-label={title} ref={ref}
     onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{if(e.target===e.currentTarget)close()}}>
-    <div className="sheetBody">
-      <div className="sheetHeading"><h2>{title}</h2><button className="bare" aria-label="닫기" onClick={close}><X/></button></div>
-      {children}
-    </div>
+    <div className="sheetHeading"><h2>{title}</h2><button className="bare" aria-label="닫기" onClick={close}><X/></button></div>
+    <div className="sheetBody" key={title}>{children}</div>
+    {footer&&<div className="sheetFooter">{footer}</div>}
   </dialog>;
 }
 export function Action({children,run,disabled=false,quiet=false}:{children:ReactNode;run:()=>void;disabled?:boolean;quiet?:boolean}){
@@ -34,7 +37,16 @@ export function Toggle({label,on,toggle}:{label:string;on:boolean;toggle:()=>voi
     {label}<span className="knob">{on&&<Check size={12}/>}</span>
   </button>;
 }
-export function Guide({demo,close,start}:{demo:boolean;close:()=>void;start:()=>void}){
+export function Guide({demo,close,start,liveOnly}:{demo:boolean;close:()=>void;start:()=>void;liveOnly:boolean}){
+  if(liveOnly)return <Sheet title="슬슬 사용법" close={close}>
+    <ol className="steps">
+      <li><b>출발지와 도착지를 검색해요.</b>목록에서 장소를 고르면 대중교통 시간을 자동으로 확인해요. 꼭 지켜야 하는 약속은 자물쇠로 도착 시각을 고정해요.</li>
+      <li><b>중간에 들를 곳은 ＋를 눌러요.</b>카페나 식당을 고르면 앞뒤 이동 시간과 안전시간을 반영해 추천해요.</li>
+      <li><b>이동 방법을 비교해요.</b>도보나 택시로 바꿀 수 있어요. 택시는 예상 대기 시간도 골라 주세요.</li>
+      <li><b>일정을 등록하고 홈을 확인해요.</b>출발과 도착을 누르면 방문 기록이 캘린더에 남아요.</li>
+    </ol>
+    <p className="notice">이동 시간은 조회 시점의 예상치예요. 미래 교통 상황은 반영되지 않아요. 위치 추적과 잠금화면 알림은 지원하지 않아요.</p>
+  </Sheet>;
   return <Sheet title="슬슬 사용법" close={close}>
     <p className="intro">다음 약속까지, 여기서 얼마나 더 머물 수 있을까요?</p>
     <ol className="steps">
@@ -42,7 +54,7 @@ export function Guide({demo,close,start}:{demo:boolean;close:()=>void;start:()=>
       <li><b>홈에서 출발할 때를 확인해요.</b>가는 시간과 머무는 시간, 안전시간까지 고려해 알려드려요.</li>
       <li><b>바뀐 계획은 직접 선택해요.</b>오늘의 일정에서 이동 방법을 비교하고, 출발과 도착을 누르면 캘린더에 남아요.</li>
     </ol>
-    <p className="notice">시연용 버전이에요. 이동 시간·요금과 추천 장소는 예시예요. 실제 위치와 잠금화면 알림은 사용하지 않아요.</p>
+    <p className="notice">{demo?"예시 체험에서는 장소와 이동 정보 모두 예시예요.":"장소 이름을 검색하거나 직접 적어도 돼요. 검색해서 고른 두 장소를 비교하면 카카오맵에서 도보와 대중교통을, 카카오모빌리티에서 택시 예상 시간과 요금을 조회해요. 택시 대기는 직접 골라 주세요. 새로고침 후에는 이동 방법을 다시 조회해 주세요. 일정 사이의 ＋에서 카페·식당을 고르면 두 장소 주변을 찾아 도보와 대중교통으로 비교해요. 조회 전 이동 시간은 예시예요."} 현재 위치와 잠금화면 알림은 사용하지 않아요.</p>
     <Action run={start}>{demo?"예시 일정 끝내기":"예시 일정 체험하기"}<ArrowRight size={18}/></Action>
     <p className="muted center">예시에서는 상단 시각을 눌러 시간을 바꿀 수 있어요.<br/>내 일정에는 영향이 없어요.</p>
   </Sheet>;

@@ -3,6 +3,7 @@
   "stays": { "카페": 30, "식당": 45, "헬스장": 60, "영화관": 120, "쇼핑": 60, "기타": 30 },
   "preferences": { "name": "슬슬", "buffer": 10, "prepare": 10, "soon": 5, "showPrepare": true, "showSoon": false, "personalize": true },
   "travel": { "minutes": 20, "fare": 1550, "taxiBase": 4800, "taxiPerMinute": 420, "taxiRatio": 0.65 },
+  "nearby": { "radius": 500, "pageSize": 15, "initial": 4, "limit": 6, "show": 3, "shortWalk": 5 },
   "examples": [
     {"kind":"카페","name":"카페 여백","before":10,"after":20},
     {"kind":"카페","name":"모퉁이 커피","before":15,"after":5},

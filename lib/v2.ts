@@ -2,9 +2,31 @@ import rules from "../data/v2.json" with { type: "json" };
 
 export type Kind = keyof typeof rules.stays;
 export const kinds = Object.keys(rules.stays) as Kind[];
+// Labels can change without rewriting scheduled stops, favorites or past visits.
+export type PlaceKind = Kind | `custom:${string}`;
+export type KindOption = { id:PlaceKind; label:string; hidden?:boolean };
+const initialOptions:KindOption[] = kinds.map(id=>({id,label:id}));
 export const defaults = { ...rules.preferences, stays: rules.stays };
-export type Settings = typeof defaults;
-export type Place = { name: string; kind: Kind };
+export type Settings = typeof defaults & {
+  placeKinds?: KindOption[];
+  stays: Partial<Record<PlaceKind,number>>;
+};
+export type SearchPlace = {
+  id: string; name: string; address: string | null;
+  longitude: number; latitude: number; kind: Kind | null;
+};
+// The browser keeps the user's search text and a link, never a reusable coordinate.
+export type DiningKind = "카페"|"식당";
+export type NearbyQuery = {kind:DiningKind;center:PlaceLink};
+export type PlaceLink = { id:string; query:string; nearby?:NearbyQuery; address?:never; longitude?:never; latitude?:never };
+export type Located = SearchPlace & {query?:string;nearby?:NearbyQuery};
+export type LocationChoice = Located | PlaceLink;
+export function placeLink(location:LocationChoice,fallback:string):PlaceLink {
+  const {id,query,nearby}=location;
+  return {id,query:query??fallback,...(nearby?{nearby}:{})};
+}
+export type Place = { name: string; kind: PlaceKind; location?: LocationChoice };
+export const placeKey = (p: Place) => p.location ? "kakao:" + p.location.id : p.name;
 export type Stop = Place & {
   id: string;
   stay: number;
@@ -15,17 +37,50 @@ export type Stop = Place & {
   missed?: boolean;
   gap?: boolean;
 };
-export type Leg = { minutes: number; taxi: boolean };
+export type RouteMode = "walk" | "transit" | "taxi";
+export type RouteOption = {
+  id:string; mode:RouteMode; source:"live"; provider:"kakao-mobility"|"kakao-map";
+  departureAt:string; fetchedAt:string; durationSeconds:number; durationMinutes:number;
+  waitMinutes:number|null; totalMinutes:number|null; walkMinutes:number|null;
+  transfers:number|null; distanceMeters:number|null; fareWon:number|null; tollWon:number|null; steps:string[];
+};
+export type Leg = { minutes: number; mode: RouteMode; needsLookup?:boolean; fetchedAt?:string; waitMinutes?:number; fareWon?:number|null };
+// Read schedules saved before walking was a separate mode.
+type LegacyLeg = Omit<Leg,"mode"> & {taxi:boolean};
+function normalizeLeg(leg:Leg|LegacyLeg):Leg {
+  if ("mode" in leg) return leg;
+  const {taxi,...rest}=leg;
+  return {...rest,mode:taxi?"taxi":"transit"};
+}
 export type Trip = { id: string; day: number; stops: Stop[]; routes: Record<string, Leg> };
 export type Store = {
   trip: Trip | null;
   past: Trip[];
   stars: Place[];
   settings: Settings;
-  asked: Partial<Record<Kind, string>>;
+  asked: Partial<Record<PlaceKind, string>>;
 };
 export const empty = (): Store => ({trip:null, past:[], stars:[], settings:defaults, asked:{}});
 export const key = "seulseul.v2.local.1";
+
+export function deviceStore(data:Store):Store {
+  function place<T extends Place>(p:T):T {
+    if(!p.location)return p;
+    // Older schedules have a display label but no separate search text.
+    const link=placeLink(p.location,p.name);
+    return {...p,name:link.query,location:link};
+  }
+  function trip(t:Trip):Trip {
+    const routes:Trip["routes"]={};
+    for(const [id,stored] of Object.entries(t.routes)){
+      const leg=normalizeLeg(stored);
+      // Preserve the user's mode and waiting assumption. Do not cache a retrieved estimate.
+      routes[id]=leg.fetchedAt ? {mode:leg.mode,waitMinutes:leg.waitMinutes,minutes:rules.travel.minutes,needsLookup:true} : leg;
+    }
+    return {...t,stops:t.stops.map(place),routes};
+  }
+  return {...data,trip:data.trip&&trip(data.trip),past:data.past.map(trip),stars:data.stars.map(place)};
+}
 export const day = 1440;
 // Civil minutes in Korea. Calendar calculations use UTC accessors on this shifted clock.
 export const nowInKorea = () => Math.floor(Date.now() / 60000) + 9 * 60;
@@ -57,23 +112,87 @@ export function category(name:string):Kind {
   return "기타";
 }
 export const uid = () => crypto.randomUUID();
+export const kindOptions = (settings:Settings) => settings.placeKinds??initialOptions;
+export const kindLabel = (settings:Settings,id:PlaceKind) =>
+  kindOptions(settings).find(k=>k.id===id)?.label??"기타";
+export const defaultStay = (settings:Settings,id:PlaceKind) => settings.stays[id]??settings.stays.기타;
+export const cleanKind = (name:string) => name.normalize().trim().replace(/\s+/g," ");
+
+export function matchingKind(settings:Settings,name:string,guess:PlaceKind=category(name)):PlaceKind {
+  const visible=kindOptions(settings).filter(k=>!k.hidden);
+  const text=cleanKind(name).toLowerCase();
+  return visible.find(k=>k.label.toLowerCase()===text)?.id??visible.find(k=>k.id===guess)?.id??"기타";
+}
+
+export function addKind(settings:Settings,label:string) {
+  const id:PlaceKind=`custom:${uid()}`;
+  const options=kindOptions(settings);
+  const placeKinds=[...options.filter(k=>k.id!=="기타"),{id,label},...options.filter(k=>k.id==="기타")];
+  return {id,settings:{...settings,placeKinds,stays:{...settings.stays,[id]:settings.stays.기타}}};
+}
 export function stop(place:Place,settings:Settings):Stop {
-  return {...place, id:uid(), stay:settings.stays[place.kind]};
+  return {...place, id:uid(), stay:defaultStay(settings,place.kind)};
 }
 export const pair = (a:Stop,b:Stop) => a.id+"/"+b.id;
 export function route(t:Trip, i:number):Leg {
   const a=t.stops[i-1], b=t.stops[i];
-  return t.routes[pair(a,b)] ?? {minutes:rules.travel.minutes,taxi:false};
+  const stored=t.routes[pair(a,b)];
+  return stored ? normalizeLeg(stored) : {minutes:rules.travel.minutes,mode:"transit"};
 }
-export function withRoute(t:Trip,i:number,leg:Leg):Trip {
+export function withRoute(t:Trip,i:number,leg:Leg|LegacyLeg):Trip {
   const id=pair(t.stops[i-1],t.stops[i]);
-  return {...t,routes:{...t.routes,[id]:leg}};
+  return {...t,routes:{...t.routes,[id]:normalizeLeg(leg)}};
+}
+
+// Only the live release opts in. An unmeasured leg must block every downstream estimate.
+export function requireRealRoutes(t:Trip):Trip {
+  const routes={...t.routes};
+  for(let i=currentIndex(t)+1;i<t.stops.length;i++){
+    const id=pair(t.stops[i-1],t.stops[i]);
+    const leg=routes[id];
+    if(!leg?.fetchedAt){
+      routes[id]={mode:leg?.mode??"transit",waitMinutes:leg?.waitMinutes,minutes:0,needsLookup:true};
+    }
+  }
+  return {...t,routes};
 }
 export function duration(leg:Leg) {
-  return leg.taxi ? Math.max(1, Math.ceil(leg.minutes*rules.travel.taxiRatio)) : leg.minutes;
+  if(leg.fetchedAt)return leg.minutes;
+  return leg.mode==="taxi" ? Math.max(1, Math.ceil(leg.minutes*rules.travel.taxiRatio)) : leg.minutes;
+}
+export function pendingRoute(t:Trip){
+  const current=currentIndex(t);
+  return t.stops.findIndex((_,i)=>i>current&&route(t,i).needsLookup);
+}
+export function travelLabel(t:Trip){
+  const start=currentIndex(t)+1;
+  const legs=t.stops.slice(start).map((_,i)=>route(t,i+start));
+  if(legs.some(l=>l.needsLookup))return "이동 시간 재조회 필요";
+  const count=legs.filter(l=>l.fetchedAt).length;
+  return !count?"이동 시간 예시":count===legs.length?"조회 당시 예상 시간":"조회 시간과 예시 혼합";
+}
+export function applyEstimate(option:RouteOption,wait:number|null):Leg|null {
+  if(option.mode!=="taxi")return {
+    mode:option.mode,minutes:option.durationMinutes,fetchedAt:option.fetchedAt,fareWon:option.fareWon,
+  };
+  if(wait===null||!Number.isInteger(wait)||wait<0||wait>120)return null;
+  return {mode:"taxi",minutes:option.durationMinutes+wait,fetchedAt:option.fetchedAt,
+    waitMinutes:wait,fareWon:option.fareWon};
 }
 export function fare(leg:Leg) {
-  return leg.taxi ? Math.round((rules.travel.taxiBase+duration(leg)*rules.travel.taxiPerMinute)/100)*100 : rules.travel.fare;
+  if(leg.mode==="walk")return 0;
+  if(leg.fetchedAt)return leg.fareWon??null;
+  return leg.mode==="taxi" ? Math.round((rules.travel.taxiBase+duration(leg)*rules.travel.taxiPerMinute)/100)*100 : rules.travel.fare;
+}
+export function routeDifference(base:RouteOption,alternative:RouteOption,wait:number|null) {
+  const current=applyEstimate(base,wait);
+  const next=applyEstimate(alternative,wait);
+  const uncertainToll=[base,alternative].some(o=>o.mode==="taxi"&&o.tollWon!==0);
+  return {
+    savedMinutes:current&&next ? current.minutes-next.minutes : null,
+    extraFareWon:base.fareWon===null||alternative.fareWon===null||uncertainToll
+      ? null : alternative.fareWon-base.fareWon,
+  };
 }
 export function example(base:number): Store {
   const place=(name:string)=>stop({name,kind:category(name)},defaults);
@@ -95,7 +214,7 @@ export function example(base:number): Store {
     });
     return {id:uid(),day:start,stops,routes:{}};
   });
-  return {...empty(),past,trip:withRoute(withRoute(trip,1,{minutes:10,taxi:false}),2,{minutes:20,taxi:false})};
+  return {...empty(),past,trip:withRoute(withRoute(trip,1,{minutes:10,mode:"transit"}),2,{minutes:20,mode:"transit"})};
 }
 
 export function currentIndex(t:Trip) {
@@ -180,7 +299,7 @@ export function insert(t:Trip,index:number,p:Stop) {
 export function update(t:Trip,index:number,p:Stop) {
   const old=t.stops[index];
   const result=replaceStops(t,t.stops.map((v,i)=>i===index?p:v));
-  if(old.name!==p.name){
+  if(placeKey(old)!==placeKey(p)){
     for(const i of [index,index+1]) if(i>0&&i<t.stops.length) delete result.routes[pair(result.stops[i-1],result.stops[i])];
   }
   return result;
@@ -208,6 +327,61 @@ export function reductions(t:Trip,now:number,buffer:number) {
   return options;
 }
 
+export type VisitPlan = {
+  trip:Trip; index:number; kind:DiningKind; replace:boolean; after:number;
+  required:number[]; baseline:number[];
+};
+export type VisitCandidate = {visitId:string; place:Located; before:Leg; after:Leg};
+export type VisitResults = {
+  trip:Trip; candidates:VisitCandidate[]; baselineKnown:boolean; partial:boolean;
+};
+
+export function visitPlan(trip:Trip,index:number,kind:DiningKind,replace=false):VisitPlan|null {
+  const current=currentIndex(trip);
+  const after=index+Number(replace);
+  const original=trip.stops[index];
+  if(index<=current || !trip.stops[after] || (index===current+1&&trip.stops[current].departed!==undefined) ||
+    (replace&&(original.at!==undefined||original.kind!==kind||original.arrived!==undefined)))return null;
+  // Only legs before the visit and through the last subsequent deadline can constrain the stay.
+  let last=after;
+  for(let j=after+1;j<trip.stops.length;j++)if(trip.stops[j].at!==undefined)last=j;
+  const required:number[]=[];
+  for(let j=current+1;j<=last;j++){
+    if((j<index||j>after)&&!route(trip,j).fetchedAt)required.push(j);
+  }
+  const baseline=replace&&trip.stops.slice(after).some(p=>p.at!==undefined)
+    ? [index,after].filter(j=>!route(trip,j).fetchedAt) : [];
+  return {trip,index,kind,replace,after,required,baseline};
+}
+
+export function rankVisits(plan:VisitPlan,results:VisitResults,settings:Settings,now:number){
+  const {index:i,kind,replace}=plan;
+  const {trip:t}=results;
+  const buffer=settings.buffer;
+  const original=replace?t.stops[i]:undefined;
+  const desired=original?.stay??defaultStay(settings,kind);
+  function capacity(trip:Trip) {
+    const arrived=forecast(trip,now,buffer).arrival[i];
+    const rest={...trip,stops:trip.stops.slice(i)};
+    return {arrived,available:forecast(rest,arrived,buffer).remaining};
+  }
+  const previous=original&&results.baselineKnown?capacity(t).available:undefined;
+  return results.candidates.map(c=>{
+    const p:Stop={id:c.visitId,name:c.place.name,kind,location:c.place,stay:desired};
+    let next=replace?update(t,i,p):insert(t,i,p);
+    next=withRoute(withRoute(next,i,c.before),i+1,c.after);
+    const {arrived,available}=capacity(next);
+    const stay=available===undefined?desired:Math.min(desired,Math.max(0,available));
+    const trip=update(next,i,{...p,stay});
+    const check=forecast(trip,now,buffer);
+    const fits=stay>0&&(check.phase==="keep"||check.phase==="free");
+    const gain=previous!==undefined&&available!==undefined?Math.max(0,available)-Math.max(0,previous):undefined;
+    return {...c,trip,arrived,available,stay,desired,fits,gain,phase:check.phase,shortage:check.shortage};
+  }).sort((a,b)=>Number(b.fits)-Number(a.fits)||(b.available??0)-(a.available??0)||
+    a.before.minutes+a.after.minutes-b.before.minutes-b.after.minutes)
+    .slice(0,rules.nearby.show);
+}
+
 export function suggestions(t:Trip,i:number,kind:"카페"|"식당",settings:Settings,now:number,replace=false) {
   const original=replace?t.stops[i]:undefined;
   if(original?.at!==undefined||i<=currentIndex(t)||i>=t.stops.length-(replace?1:0))return [];
@@ -217,8 +391,8 @@ export function suggestions(t:Trip,i:number,kind:"카페"|"식당",settings:Sett
   return rules.examples.filter(c=>c.kind===kind&&c.name!==original?.name).map(c=>{
     const p={...stop({name:c.name,kind},settings),stay:original?.stay??settings.stays[kind]};
     let trip=original?update(t,i,p):insert(t,i,p);
-    trip=withRoute(trip,i,{taxi:false,minutes:c.before});
-    trip=withRoute(trip,i+1,{taxi:false,minutes:c.after});
+    trip=withRoute(trip,i,{mode:"transit",minutes:c.before});
+    trip=withRoute(trip,i+1,{mode:"transit",minutes:c.after});
     const f=forecast(trip,now,settings.buffer);
     const arrived=f.arrival[i];
     const rest={...trip,stops:trip.stops.slice(i)};
@@ -236,7 +410,7 @@ export function previousTravel(past:Trip[],from:string,to:string,time:number){
   for(const t of past){
     for(let i=t.stops.length-1;i>0;i--){
       const a=t.stops[i-1], b=t.stops[i];
-      if(b.gap||a.name!==from||b.name!==to||a.departed===undefined||b.arrived===undefined)continue;
+      if(b.gap||placeKey(a)!==from||placeKey(b)!==to||a.departed===undefined||b.arrived===undefined)continue;
       const delta=Math.abs((a.departed%day)-(time%day));
       const minutes=b.arrived-a.departed;
       if(minutes>0&&Math.min(delta,day-delta)<=60)return minutes;
@@ -255,7 +429,7 @@ export function arrive(t:Trip,i:number,now:number) {
 export function finish(t:Trip):Trip {
   return {...t,stops:t.stops.map((p,i)=>i>0&&p.arrived===undefined?{...p,missed:true}:p)};
 }
-export function personalTime(past:Trip[],kind:Kind) {
+export function personalTime(past:Trip[],kind:PlaceKind) {
   const values=past.flatMap(t=>t.stops).filter(p=>!p.missed&&p.kind===kind&&p.arrived!==undefined&&p.departed!==undefined&&p.departed>p.arrived!)
     .sort((a,b)=>b.departed!-a.departed!).slice(0,rules.personalization.recent)
     .map(p=>p.departed!-p.arrived!).sort((a,b)=>a-b);

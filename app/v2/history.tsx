@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Star, Trash2 } from "lucide-react";
-import { clock, dateOf, dateText, day, formatDuration, midnight, onDay, pad, stamp, type Place, type Stop, type Trip } from "../../lib/v2";
+import { clock, dateOf, dateText, day, formatDuration, midnight, onDay, pad, placeKey, stamp, type Place, type Stop, type Trip } from "../../lib/v2";
 import { Action, Sheet, type Workspace } from "./shared";
 
 function Correction({t,i,close,commit}:{t:Trip;i:number;close:()=>void;commit:(t:Trip)=>void}){
@@ -29,7 +29,7 @@ function Correction({t,i,close,commit}:{t:Trip;i:number;close:()=>void;commit:(t
         <button className="row danger" onClick={()=>ask(true)}>방문 기록 삭제<Trash2 size={16}/></button></>}
   </Sheet>;
 }
-export default function History({data,now,save,useStars,demo,toggleDemo}:Workspace&{useStars:()=>void;toggleDemo:()=>void}){
+export default function History({data,now,save,useStars,demo,toggleDemo,liveOnly}:Workspace&{useStars:()=>void;toggleDemo:()=>void}){
   const [selected,select]=useState(demo&&data.past.length?data.past[0].day:midnight(now));
   const [edit,setEdit]=useState<{t:Trip;i:number}>();
   const [stars,showStars]=useState(false);
@@ -40,9 +40,9 @@ export default function History({data,now,save,useStars,demo,toggleDemo}:Workspa
   const count=(move(1)-first)/day;
   const trips=data.past.filter(t=>t.day===selected);
   function star(p:Place){
-    const found=data.stars.some(x=>x.name===p.name);
+    const found=data.stars.some(x=>placeKey(x)===placeKey(p));
     return <button className="bare" aria-label={p.name+" 즐겨찾기"} aria-pressed={found} onClick={()=>save({stars:found?
-      data.stars.filter(x=>x.name!==p.name):[...data.stars,{name:p.name,kind:p.kind}]})}>
+      data.stars.filter(x=>placeKey(x)!==placeKey(p)):[...data.stars,{name:p.name,kind:p.kind,location:p.location}]})}>
       <Star size={20} fill={found?"currentColor":"none"}/></button>;
   }
   function row(t:Trip,p:Stop,i:number){
@@ -60,7 +60,7 @@ export default function History({data,now,save,useStars,demo,toggleDemo}:Workspa
   }
   return <section className="page">
     <div className="between"><h1>캘린더</h1><div className="inline">
-      <button className="textBtn" onClick={toggleDemo}>{demo?"내 기록으로":"예시 기록 보기"}</button>
+      {!liveOnly&&<button className="textBtn" onClick={toggleDemo}>{demo?"내 기록으로":"예시 기록 보기"}</button>}
       <button className="textBtn" onClick={()=>showStars(true)}><Star size={16}/>즐겨찾기</button>
     </div></div>
     {demo&&<p className="muted">예시 기록이에요. 수정하거나 삭제해도 내 기록은 그대로예요.</p>}
@@ -82,7 +82,8 @@ export default function History({data,now,save,useStars,demo,toggleDemo}:Workspa
     {trips.length?trips.map(t=><div className="records" key={t.id}>{t.stops.map((p,i)=>row(t,p,i))}</div>):
       <div className="blank"><CalendarDays/><b>아직 방문 기록이 없어요.</b><p>일정을 마치면 방문한 장소와 이동 시간이 남아요.</p></div>}
     {stars&&<Sheet title="즐겨찾기" close={()=>showStars(false)}>
-      {data.stars.length?data.stars.map(p=><div className="row" key={p.name}>{p.name}{star(p)}</div>):
+      {data.stars.length?data.stars.map(p=><div className="row" key={placeKey(p)}><span>{p.name}
+        {p.location?.address&&<small className="muted"><br/>{p.location.address}</small>}</span>{star(p)}</div>):
         <p>방문 기록에서 별을 누르면 여기에 모여요.</p>}
       {!!data.stars.length&&<Action run={useStars}>오늘의 일정에 추가하기</Action>}
     </Sheet>}

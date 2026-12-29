@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { ArrowDown, ArrowRightLeft, ArrowUp, BusFront, CarFront, Check, ChevronRight, Circle, CircleDot, GripVertical, LockKeyhole, LockKeyholeOpen, MapPin, Plus } from "lucide-react";
-import { arrive, clock, dateText, defaults, duration, finish, forecast, formatDuration, insert, message, midnight, previousTravel, reductions, reorder, replaceStops, route, stamp, stop, uid, update, type Trip } from "../../lib/v2";
-import { Action, Sheet, type Workspace } from "./shared";
+import { ArrowDown, ArrowRightLeft, ArrowUp, Check, ChevronRight, Circle, CircleDot, GripVertical, LockKeyhole, LockKeyholeOpen, MapPin, Plus } from "lucide-react";
+import { arrive, clock, dateText, defaults, duration, finish, forecast, formatDuration, insert, message, midnight, placeKey, previousTravel, reductions, reorder, replaceStops, route, stamp, stop, uid, update, type Trip } from "../../lib/v2";
+import { Action, Sheet, routeIcons, routeNames, type Workspace } from "./shared";
 import Compare from "./compare";
+import { pendingRoute, requireRealRoutes, travelLabel } from "../../lib/v2";
+import RouteLookup from "./route-lookup";
 import PlaceEditor, { type Edit } from "./place-editor";
 
-type Props=Workspace & {home:()=>void;favorites:boolean;onFav:()=>void};
+type Props=Workspace & {home:()=>void;favorites:boolean;onFav:()=>void;refresh?:(old:Trip,next:Trip)=>void};
 function create(t:number):Trip {
   const blank=()=>stop({name:"",kind:"기타"},defaults);
   return {id:uid(),day:midnight(t),routes:{},stops:[blank(),blank()]};
@@ -106,7 +108,7 @@ function Handle({reposition,index,first,count,name,mark}:{
 }
 
 export default function Itinerary(props:Props){
-  const {data,now,save,home}=props;
+  const {data,now,save,home,liveOnly}=props;
   const active=data.trip;
   const [blank,setBlank]=useState(()=>create(now));
   const [draft,change]=useState<Trip|null>(null);
@@ -118,19 +120,20 @@ export default function Itinerary(props:Props){
   const [drop,mark]=useState<Drop|null>(null);
   const t=draft??active??blank;
   const s=t.stops, n=s.length;
-  const valid=n>=2&&s.every(p=>!!p.name.trim());
+  const valid=n>=2&&s.every(p=>!!p.name.trim()&&(!liveOnly||!!p.location));
   const buffer=data.settings.buffer;
   const f=forecast(t,now,buffer);
   const current=f.current;
+  const pending=pendingRoute(t);
   const mutable=current+1;
   const first=mutable+(f.moving?1:0);
   const editable=!!active&&!draft;
   const previous=data.past.find(p=>p.day===midnight(now))?.stops.at(-1);
-  const options=valid?reductions(t,now,buffer):[];
+  const options=valid&&pending<0?reductions(t,now,buffer):[];
   const close=()=>{open(undefined);props.onFav()};
   const edit=editor??(props.favorites?{i:!active&&!draft?0:n,add:!!active||!!draft,favorites:true}:undefined);
   function stage(next:Trip){
-    change(next);close();compare(undefined);notify("");
+    change(liveOnly?requireRealRoutes(next):next);close();compare(undefined);notify("");
   }
   function applyTransport(next:Trip){
     // Keep an unfinished itinerary editable without committing unrelated changes.
@@ -142,7 +145,7 @@ export default function Itinerary(props:Props){
     setBlank(create(now));change(null);confirm(false);ask(undefined);notify("");
   }
   function commit(){
-    if(!valid)return;
+    if(!valid||(liveOnly&&pending>=0))return;
     save({trip:{...t,day:active?.day??midnight(now)}});
     reset();home();
   }
@@ -174,9 +177,9 @@ export default function Itinerary(props:Props){
       {active&&!draft?<button className="textBtn" onClick={()=>confirm(true)}>일정 종료</button>:draft?
         <span className="muted">편집 중</span>:null}
     </div>
-    <div className="between metaLine"><span>{dateText(now)} · {clock(now)}</span><span>이동 시간 예시</span></div>
+    <div className="between metaLine"><span>{dateText(now)} · {clock(now)}</span>{!liveOnly&&<span>{travelLabel(t)}</span>}</div>
     {notice&&<p className="notice" role="status">{notice}</p>}
-    {!active&&!draft&&previous?.arrived!==undefined&&<button className="row" onClick={()=>stage(update(blank,0,stop({name:previous.name,kind:previous.kind},data.settings)))}>
+    {!active&&!draft&&previous?.arrived!==undefined&&<button className="row" onClick={()=>stage(update(blank,0,stop({name:previous.name,kind:previous.kind,location:previous.location},data.settings)))}>
       {previous.name}에서 이어서 출발<ChevronRight size={18}/></button>}
     <div className="journey">
       {s.map((p,i)=>{
@@ -187,13 +190,14 @@ export default function Itinerary(props:Props){
         const locked=p.at!==undefined;
         const Icon=start?CircleDot:last?MapPin:Circle;
         const link=last?null:route(t,i+1);
-        const past=link&&i>=current?previousTravel(data.past,p.name,s[i+1].name,f.leave[i]):undefined;
+        const TravelIcon=link&&routeIcons[link.mode];
+        const past=link&&i>=current&&(!liveOnly||pending<0)?previousTravel(data.past,placeKey(p),placeKey(s[i+1]),f.leave[i]):undefined;
         const canEdit=future||(!done&&!f.moving&&!p.arrived&&start);
         const enabled=i>=current&&!done&&!moving;
         const fields=[
           locked?stamp(p.at!,t.day)+(p.boarding?" 탑승":" 약속"):"",
           !last&&!start?formatDuration(p.stay)+" 체류":"",
-          p.missed?"미방문":p.departed!==undefined?stamp(p.departed,t.day)+" 출발":p.arrived!==undefined?stamp(p.arrived,t.day)+" 도착":valid&&!start?stamp(f.arrival[i],t.day)+" 도착 예상":""
+          p.missed?"미방문":p.departed!==undefined?stamp(p.departed,t.day)+" 출발":p.arrived!==undefined?stamp(p.arrived,t.day)+" 도착":valid&&!start&&(pending<0||i<pending)?stamp(f.arrival[i],t.day)+" 도착 예상":""
         ].filter(Boolean);
         const canMove=i>=first&&!!p.name&&!locked&&n>first+1;
         return <div className="step" key={p.id} data-stop={i}>
@@ -202,6 +206,7 @@ export default function Itinerary(props:Props){
             <Icon className="marker" size={start||last?21:14}/>
             <button disabled={!canEdit||moving} className="place" aria-label={(start?"출발지":last?"도착지":"경유지")+" "+p.name} onClick={()=>open({i})}>
               <span className={p.name?"":"emptyName"}>{p.name||(start?"출발지":last?"도착지":"경유지")}</span>
+              {p.location?.address&&<small>{p.location.address}</small>}
               <small>{p.name?fields.join(" · ")||(start?"여기에서 출발해요":"시간 미정"):(start?"출발할 장소를 입력하세요":"어디로 가시나요?")}</small>
             </button>
             {canMove&&<Handle name={p.name} first={first} count={n} index={i} mark={mark}
@@ -214,7 +219,8 @@ export default function Itinerary(props:Props){
           {link&&<div className="connector">
             {enabled&&i+1>=first?<button aria-label={(p.name||"출발지")+" 다음 경유지 추가"} className="plus" onClick={()=>open({i:i+1,add:true})}><Plus size={16}/></button>:<span className="dot"/>}
             {p.name&&s[i+1].name?<button disabled={i+1<first||!valid} className="leg" onClick={()=>compare(i+1)}>
-              {link.taxi?<CarFront size={15}/>:<BusFront size={15}/>}{link.taxi?"택시":"대중교통"} {formatDuration(duration(link))} {i+1>=first&&<ChevronRight size={13}/>}
+              {TravelIcon&&<TravelIcon size={15}/>}{routeNames[link.mode]} {link.needsLookup?(i+1>=first?(liveOnly?"비교":"다시 조회"):""):formatDuration(duration(link))}
+              {!liveOnly&&!props.demo&&!link.needsLookup&&(link.fetchedAt?" · 조회값":" · 예시")} {i+1>=first&&<ChevronRight size={13}/>}
             </button>:<button className="leg" onClick={()=>open({i:i+1,add:true})}>경유지 추가</button>}
           </div>}
           {past!==undefined&&<p className="muted memory">지난번 이 시간대에는 {formatDuration(past)} 걸렸어요.</p>}
@@ -222,7 +228,14 @@ export default function Itinerary(props:Props){
       })}
       {valid&&<button className="append" onClick={()=>open({i:n,add:true})}><Plus size={17}/>일정 추가</button>}
     </div>
-    {valid?<><div className={"outlook "+f.phase} aria-live="polite">
+    {valid&&liveOnly&&pending>=0?(
+      leg===undefined&&!edit&&!end&&<RouteLookup key={s[pending-1].id+"/"+s[pending].id+"/"+s[pending-1].location?.id+"/"+s[pending].location?.id}
+        trip={t} index={pending} complete={next=>draft?change(next):props.refresh?.(t,next)}
+        compare={()=>compare(pending)}/>
+    ):valid&&pending>=0?<div className="notice">
+      {pending>=first?"이동 시간을 다시 조회하고 적용하면 도착 예상을 확인할 수 있어요.":"이동 중이에요. 도착을 기록하면 남은 일정을 계산해요."}
+      {first<n&&<Action run={()=>compare(Math.max(first,pending))}>이동 방법 비교</Action>}
+    </div>:valid?<><div className={"outlook "+f.phase} aria-live="polite">
       <div className="between"><span>{preview?"미리보기":data.settings.name+"의 안내"}</span><b>{phase}</b></div>
       <strong>{message(t,f,data.settings)}</strong>
       {issue&&<p>{f.remaining!==undefined&&f.phase==="keep"?"늦어도 "+stamp(now+f.remaining,t.day)+" 출발 · ":""}{issue.name} {stamp(f.arrival[f.issue],t.day)} 도착 예상</p>}
@@ -235,14 +248,14 @@ export default function Itinerary(props:Props){
       <button className="row" onClick={()=>remove(i)}>{p.name} 빼고 보기<ChevronRight size={17}/></button>
     </div>)}
     {first<n&&<button className="row" onClick={()=>compare(first)}><span className="inline"><ArrowRightLeft size={16}/>이동 방법 비교</span><ChevronRight size={17}/></button>}
-    </>:<p className="notice">장소를 누르고 이름만 입력해도 돼요. 시간을 지켜야 하는 약속은 자물쇠를 눌러 주세요.</p>}
+    </>:<p className="notice">{liveOnly?"장소를 검색해서 고르면 대중교통 시간을 자동으로 확인해요.":"장소를 누르고 이름만 입력해도 돼요."} 시간을 지켜야 하는 약속은 자물쇠를 눌러 주세요.</p>}
     {draft&&<div className="sticky actions">
       <Action quiet run={()=>change(null)}>취소</Action>
-      <Action disabled={!valid} run={commit}><Check size={18}/>{active?"변경 적용":"일정 등록"}</Action></div>}
+      <Action disabled={!valid||(liveOnly&&pending>=0)} run={commit}><Check size={18}/>{active?"변경 적용":"일정 등록"}</Action></div>}
     {edit&&<PlaceEditor {...props} {...edit} trip={t} close={close}
       apply={p=>stage(edit.add?insert(t,edit.i,p):update(t,edit.i,p))}
       remove={()=>remove(edit.i)} recommend={stage}/>}
-    {leg!==undefined&&<Compare trip={t} first={first} index={leg} now={now} buffer={buffer} close={()=>compare(undefined)} apply={applyTransport}/>}
+    {leg!==undefined&&<Compare liveOnly={liveOnly} demo={props.demo} trip={t} first={Math.min(first,leg)} index={leg} now={now} buffer={buffer} close={()=>compare(undefined)} apply={applyTransport}/>}
     {skip!==undefined&&<Sheet title="중간 장소를 건너뛸까요?" close={()=>ask(undefined)}>
       <p>{s.slice(current+1,skip).map(p=>p.name).join(", ")}에 미방문으로 표시하고 {s[skip].name}에 도착한 것으로 기록해요.</p>
       <div className="actions"><Action quiet run={()=>ask(undefined)}>취소</Action><Action run={()=>reached(skip)}>도착 확인</Action></div>

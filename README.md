@@ -4,7 +4,9 @@
 
 ## 최종 결과물 · 슬슬 V3.1
 
-**[슬슬 바로 실행하기](https://seulseul-eta.vercel.app/)** · [55초 시연 영상](https://daboyeo.oqoq.ai/v/HbTFLGWw) · [결과물 모음](docs/6-present/v3.1/)
+**[슬슬 바로 실행하기](https://seulseul-eta.vercel.app/)** · **[30초 홍보영상 보기](https://youtu.be/nVsxishK0YM)** · [55초 사용 시연](https://daboyeo.oqoq.ai/v/HbTFLGWw) · [결과물 모음](docs/6-present/v3.1/)
+
+영화 시작까지 40분, 커피 한 잔 할 수 있을까요? 영상에서는 영화관 도착 예정 시각이 같은 두 카페를 비교합니다. 이동 시간이 짧은 곳을 고르면 커피를 즐길 시간이 12분에서 20분으로 늘어납니다.
 
 휴대폰과 PC에서 설치나 로그인 없이 사용할 수 있습니다. **오늘의 일정**에서 출발지와 도착지를 검색해 선택하면 대중교통 시간이 자동으로 나타납니다. 도착지 옆 자물쇠로 약속 시각을 고정해 보세요.
 

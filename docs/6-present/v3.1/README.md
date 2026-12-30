@@ -1,6 +1,8 @@
 # 18조 최종 결과물 · 슬슬 V3.1
 
-**[웹앱 실행](https://seulseul-eta.vercel.app/)** · [시연 영상 재생](https://daboyeo.oqoq.ai/v/HbTFLGWw) · [MP4 원본](seulseul-v3.1-demo.mp4) · [기획 판단과 검증 결과](validation.md)
+**[웹앱 실행](https://seulseul-eta.vercel.app/)** · **[30초 홍보영상 보기](https://youtu.be/nVsxishK0YM)** · [55초 사용 시연](https://daboyeo.oqoq.ai/v/HbTFLGWw) · [사용 시연 MP4](seulseul-v3.1-demo.mp4) · [기획 판단과 검증 결과](validation.md)
+
+홍보영상에서는 오후 7시 영화에 맞춰 두 카페를 비교합니다. 두 곳 모두 영화관에 오후 6시 50분 도착 예정이지만, 이동에 걸리는 시간이 달라 카페에서 각각 12분과 20분을 보낼 수 있습니다. 영상 속 장소와 시간은 예시입니다.
 
 <a href="https://seulseul-eta.vercel.app/"><img src="qr.png" width="185" alt="휴대폰으로 슬슬 V3.1 열기"></a>
 
